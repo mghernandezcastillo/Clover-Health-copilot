@@ -1,0 +1,10 @@
+{
+  "name": "Clover CCV ASSISTANT movile focus 2.0",
+  "description": "Bilingual progressive memorization studio and AI voice call simulator for the official Clover Health CCV Outbound Scheduling Script.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
