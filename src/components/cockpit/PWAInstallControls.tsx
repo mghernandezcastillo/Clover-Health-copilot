@@ -378,11 +378,13 @@ function InstallGuideModal({
 interface PWAInstallHeaderButtonProps {
   pwa: PWAInstallState;
   lang: Lang;
+  compact?: boolean;
 }
 
 export function PWAInstallHeaderButton({
   pwa,
   lang,
+  compact = false,
 }: PWAInstallHeaderButtonProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -410,14 +412,16 @@ export function PWAInstallHeaderButton({
             : 'Install Clover CCV on Windows, Android, or iPhone'
         }
         aria-label={lang === 'es' ? 'Instalar app' : 'Install app'}
-        className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold whitespace-nowrap transition-colors lg:h-9 lg:px-2.5 ${
+        className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+          compact ? 'lg:px-2' : 'lg:h-9 lg:px-2.5'
+        } ${
           pwa.isInstallable
             ? 'border-[#10B981] bg-[#10B981] text-[#051B14] hover:bg-[#34D399]'
             : 'border-[#10B981]/45 bg-[#12261F] text-[#34D399] hover:border-[#10B981] hover:bg-[#163329]'
         }`}
       >
         <Download className="h-3.5 w-3.5 shrink-0" />
-        <span className="hidden sm:inline">
+        <span className={compact ? 'hidden 2xl:inline' : 'hidden xl:inline'}>
           {lang === 'es' ? 'Instalar app' : 'Install App'}
         </span>
       </button>

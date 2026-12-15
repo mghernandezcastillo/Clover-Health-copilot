@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { FAQ_ENTRIES, QUICK_FAQ_CHIPS, VISIT_EXAM_EXAMPLES } from '../data/faqs';
 import { CallDirection, FaqCategory, GuidePrefs, Lang } from '../types';
@@ -7,16 +7,29 @@ interface FaqPanelProps {
   lang: Lang;
   prefs: GuidePrefs;
   callDirection?: CallDirection;
+  focusedFaq?: { id: string; nonce: number } | null;
 }
 
 export function FaqPanel({
   lang,
   prefs,
   callDirection = 'inbound',
+  focusedFaq = null,
 }: FaqPanelProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | FaqCategory>('all');
   const [openId, setOpenId] = useState<string | null>('faq-what-happens');
+
+  useEffect(() => {
+    if (!focusedFaq?.id) return;
+    setCategory('all');
+    setQuery('');
+    setOpenId(focusedFaq.id);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`faq-panel-item-${focusedFaq.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }, [focusedFaq]);
 
   const activeCallback =
     callDirection === 'outbound'
@@ -139,7 +152,11 @@ export function FaqPanel({
             const tip = lang === 'es' ? item.tipEs : item.tipEn;
 
             return (
-              <div key={item.id} className="py-2.5">
+              <div
+                key={item.id}
+                id={`faq-panel-item-${item.id}`}
+                className="py-2.5"
+              >
                 <button
                   type="button"
                   onClick={() => setOpenId(isOpen ? null : item.id)}

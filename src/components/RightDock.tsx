@@ -6,6 +6,7 @@ import { CallDirection, GuidePrefs, NpNotesState, RightTab, VisitMode } from '..
 interface RightDockProps {
   activeTab: RightTab;
   callDirection?: CallDirection;
+  focusedFaq?: { id: string; nonce: number } | null;
   prefs: GuidePrefs;
   visitMode: VisitMode;
   notes: NpNotesState;
@@ -19,6 +20,7 @@ interface RightDockProps {
 export function RightDock({
   activeTab,
   callDirection = 'inbound',
+  focusedFaq = null,
   prefs,
   visitMode,
   notes,
@@ -77,7 +79,12 @@ export function RightDock({
           />
         )}
         {activeTab === 'faqs' && (
-          <FaqPanel lang={prefs.lang} prefs={prefs} callDirection={callDirection} />
+          <FaqPanel
+            lang={prefs.lang}
+            prefs={prefs}
+            callDirection={callDirection}
+            focusedFaq={focusedFaq}
+          />
         )}
         {activeTab === 'notes' && (
           <NpNotesGenerator

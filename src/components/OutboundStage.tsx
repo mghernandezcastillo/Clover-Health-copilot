@@ -8,7 +8,6 @@ import {
   ChevronUp,
   Copy,
   FileText,
-  HelpCircle,
   Home,
   PhoneOff,
   RotateCcw,
@@ -18,11 +17,13 @@ import {
   Video,
   Voicemail,
 } from 'lucide-react';
+import { HipaaVerifyTiles } from './HipaaVerifyTiles';
+import { HipaaWorriedDrawer } from './HipaaWorriedDrawer';
+import { STEP_FAQ_LINKS, StepFaqLinks } from './StepFaqLinks';
 import { NP_QUESTIONS_CUE } from '../data/callGuide';
 import {
   buildOutboundScripts,
   OUTBOUND_AFTER_CALL_WORK,
-  OUTBOUND_CONCERN_LIST,
   OUTBOUND_STEPS,
 } from '../data/outboundGuide';
 import {
@@ -44,6 +45,7 @@ interface OutboundStageProps {
   visitMode: VisitMode;
   notes: NpNotesState;
   callContext: OutboundCallContext;
+  callResetKey?: number;
   laptopMode?: boolean;
   effectiveTextScale: TextScale;
   onSelectStep: (stepNumber: number) => void;
@@ -51,7 +53,7 @@ interface OutboundStageProps {
   onChangeVisitMode: (mode: VisitMode) => void;
   onChangeNotes: (patch: Partial<NpNotesState>) => void;
   onChangeCallContext: (patch: Partial<OutboundCallContext>) => void;
-  onOpenFaqs: () => void;
+  onOpenFaqs: (faqId?: string) => void;
   onResetCall: () => void;
 }
 
@@ -102,6 +104,7 @@ export function OutboundStage({
   visitMode,
   notes,
   callContext,
+  callResetKey = 0,
   laptopMode = false,
   effectiveTextScale,
   onSelectStep,
@@ -117,7 +120,7 @@ export function OutboundStage({
   const [showCallbackPrompt, setShowCallbackPrompt] = useState(false);
   const [step3Branch, setStep3Branch] = useState<'interested' | 'unsure'>('interested');
   const [step4Outcome, setStep4Outcome] = useState<'none' | 'yes' | 'no'>('none');
-  const [verifyBranch, setVerifyBranch] = useState<'verified' | 'worried' | 'refused'>('verified');
+  const [showOptionalAddress, setShowOptionalAddress] = useState(false);
   const [virtualSubBranch, setVirtualSubBranch] = useState<'yes' | 'noVirtual' | 'njGaIpad'>('yes');
   const [showInhomeObjection, setShowInhomeObjection] = useState(false);
   const [showDeviceDelivery, setShowDeviceDelivery] = useState(false);
@@ -141,13 +144,17 @@ export function OutboundStage({
     [visitMode, notes]
   );
 
+  useEffect(() => {
+    setShowOptionalAddress(false);
+  }, [callResetKey]);
+
   // Reset per-call local toggles when returning to Step 1 on fresh call
   const handleResetAll = () => {
     setIntroMode('member');
     setShowCallbackPrompt(false);
     setStep3Branch('interested');
     setStep4Outcome('none');
-    setVerifyBranch('verified');
+    setShowOptionalAddress(false);
     setVirtualSubBranch('yes');
     setShowInhomeObjection(false);
     setShowDeviceDelivery(false);
@@ -537,6 +544,15 @@ export function OutboundStage({
                       Regla $150: recompensa en LiveHealthy / Flex / OTC card (1 vez/año). NUNCA decir cash.
                     </span>
                   </div>
+
+                  <StepFaqLinks
+                    items={STEP_FAQ_LINKS.reward}
+                    lang={lang}
+                    prefs={prefs}
+                    callDirection="outbound"
+                    resetKey={`${callResetKey}-${step.number}`}
+                    onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                  />
                 </>
               )}
 
@@ -618,35 +634,19 @@ export function OutboundStage({
                       {t(scripts.step4Concern.tip)}
                     </p>
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-[#7B9289]">
-                          Inquietudes comunes (toca para abrir FAQs)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={onOpenFaqs}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#34D399] hover:underline"
-                        >
-                          <HelpCircle className="h-3.5 w-3.5" />
-                          <span>Abrir FAQs</span>
-                        </button>
-                      </div>
-                      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                        {OUTBOUND_CONCERN_LIST.map((item, idx) => (
-                          <li key={idx}>
-                            <button
-                              type="button"
-                              onClick={onOpenFaqs}
-                              className="flex min-h-[38px] w-full items-center gap-2 rounded-lg border border-[#212E29] bg-[#0B0F0E] px-3 py-1.5 text-left text-xs text-[#D8E5DF] transition-colors hover:border-[#10B981]/50 hover:text-[#F3F7F5]"
-                            >
-                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34D399]" />
-                              <span className="leading-snug">{t(item)}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <StepFaqLinks
+                      items={STEP_FAQ_LINKS.outboundConcerns}
+                      lang={lang}
+                      prefs={prefs}
+                      callDirection="outbound"
+                      title={
+                        lang === 'es'
+                          ? 'Inquietudes comunes (toca para respuesta oficial aquí)'
+                          : 'Common concerns (tap for official answer inline)'
+                      }
+                      resetKey={`${callResetKey}-${step.number}`}
+                      onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                    />
 
                     <div className="border-t border-[#1E2A25] pt-3">
                       <p className={`font-medium text-[#ECFDF5] ${spokenSizeClass}`}>
@@ -732,138 +732,99 @@ export function OutboundStage({
                     </div>
                   </div>
 
-                  {/* 3-Way Verification Response Switch */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        ['verified', 'Verificó OK'],
-                        ['worried', 'Preocupado'],
-                        ['refused', 'No verifica'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setVerifyBranch(id)}
-                        className={`min-h-[42px] rounded-xl border px-2 text-xs font-semibold transition-colors ${
-                          verifyBranch === id
-                            ? id === 'verified'
-                              ? 'border-[#10B981] bg-[#12261F] text-[#34D399]'
-                              : id === 'worried'
-                                ? 'border-amber-500 bg-[#1F180B] text-[#FDE68A]'
-                                : 'border-rose-500/70 bg-[#251317] text-[#FCA5A5]'
-                            : 'border-[#24332D] bg-[#111816] text-[#9EB2AA] hover:text-[#F3F7F5]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  {/* 5 Illustrated Optional Clickable HIPAA Verification Options */}
+                  <HipaaVerifyTiles lang={lang} resetKey={callResetKey} />
 
-                  {verifyBranch === 'verified' && (
-                    <div className="space-y-3.5">
-                      <div className="space-y-2.5 rounded-xl border border-[#10B981]/35 bg-[#10201A] p-4">
-                        <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
-                          {t(scripts.step5Verify.verified)}
+                  {/* Discreet Collapsible HIPAA Objection Drawer (closed by default, only if member hesitates) */}
+                  <HipaaWorriedDrawer
+                    lang={lang}
+                    effectiveTextScale={effectiveTextScale}
+                    resetKey={callResetKey}
+                    onResetCall={handleResetAll}
+                  />
+
+                  <div className="space-y-3.5">
+                    <div className="space-y-2.5 rounded-xl border border-[#10B981]/35 bg-[#10201A] p-4">
+                      <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
+                        {t(scripts.step5Verify.verified)}
+                      </p>
+                      <div className="space-y-1.5 border-t border-[#1D3B30] pt-2.5 text-xs text-[#C6E8DA]">
+                        <p className="font-semibold text-[#6EE7B7]">
+                          Trust Builder (opcional si está aprobado · no nombrar doctores):
                         </p>
-                        <div className="space-y-1.5 border-t border-[#1D3B30] pt-2.5 text-xs text-[#C6E8DA]">
-                          <p className="font-semibold text-[#6EE7B7]">
-                            Trust Builder (opcional si está aprobado · no nombrar doctores):
-                          </p>
-                          <p>{t(scripts.step5Verify.trustSinceYear)}</p>
-                          <p>{t(scripts.step5Verify.trustPriorCcv)}</p>
-                        </div>
+                        <p>{t(scripts.step5Verify.trustSinceYear)}</p>
+                        <p>{t(scripts.step5Verify.trustPriorCcv)}</p>
+                      </div>
+                    </div>
+
+                    {/* Phone capture + optional collapsible Address capture */}
+                    <div className="space-y-2.5 rounded-xl border border-[#212E29] bg-[#111816] p-3.5">
+                      <div>
+                        <label
+                          htmlFor="ob-verify-phone"
+                          className="mb-1 block text-xs font-semibold text-[#D8E5DF]"
+                        >
+                          Phone (copia a NP Notes)
+                        </label>
+                        <input
+                          id="ob-verify-phone"
+                          type="tel"
+                          value={notes.phone}
+                          onChange={(e) => onChangeNotes({ phone: e.target.value })}
+                          placeholder="Teléfono verificado..."
+                          className="min-h-[42px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3 font-mono text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
+                        />
                       </div>
 
-                      {/* Inline Phone & Address capture synced straight to NP Notes */}
-                      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#212E29] bg-[#111816] p-3.5 sm:grid-cols-2">
-                        <div>
-                          <label
-                            htmlFor="ob-verify-phone"
-                            className="mb-1 block text-xs font-semibold text-[#D8E5DF]"
+                      <div className="border-t border-[#1C2723] pt-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-[#A3B6AE]">
+                            Confirmar dirección con el miembro → clic en Validate Address
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowOptionalAddress((v) => !v)}
+                            className="inline-flex min-h-[28px] shrink-0 items-center rounded-lg border border-[#24332D] bg-[#0B0F0E] px-2 text-[11px] font-semibold text-[#34D399] whitespace-nowrap hover:border-[#10B981]/50"
                           >
-                            Phone (copia a NP Notes)
-                          </label>
-                          <input
-                            id="ob-verify-phone"
-                            type="tel"
-                            value={notes.phone}
-                            onChange={(e) => onChangeNotes({ phone: e.target.value })}
-                            placeholder="Teléfono verificado..."
-                            className="min-h-[42px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3 font-mono text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
-                          />
+                            {showOptionalAddress || notes.address.trim()
+                              ? 'Ocultar dirección'
+                              : '+ Anotar dirección (opcional)'}
+                          </button>
                         </div>
-                        <div>
-                          <label
-                            htmlFor="ob-verify-address"
-                            className="mb-1 block text-xs font-semibold text-[#D8E5DF]"
-                          >
-                            Address (copia a NP Notes)
-                          </label>
+                        {(showOptionalAddress || notes.address.trim().length > 0) && (
                           <input
                             id="ob-verify-address"
                             type="text"
+                            aria-label="Dirección opcional"
                             value={notes.address}
                             onChange={(e) => onChangeNotes({ address: e.target.value })}
-                            placeholder="Dirección confirmada..."
-                            className="min-h-[42px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3 text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
+                            placeholder="Opcional: pega la dirección para NP Notes..."
+                            className="mt-2 min-h-[40px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3 text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
                           />
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-[#212E29] bg-[#0E1412] px-4 py-3">
-                        <p className="mb-1.5 text-[11px] font-semibold text-[#7B9289]">
-                          En pantalla / Sistema (Athena & LHV)
-                        </p>
-                        <ul className="space-y-1 text-xs text-[#C6D6CF]">
-                          <li>• Verificar 3 puntos (CPID, Address, Full Name, DOB, Phone)</li>
-                          <li>• Clic on Validate Address</li>
-                          <li>• Ir a LiveHealthy Visit APP (LHV APP)</li>
-                        </ul>
+                        )}
                       </div>
                     </div>
-                  )}
 
-                  {verifyBranch === 'worried' && (
-                    <div className="space-y-3 rounded-2xl border border-amber-500/40 bg-[#111816] p-4 sm:p-6">
-                      <p className="text-xs font-semibold text-[#FBBF24]">
-                        {lang === 'es'
-                          ? '[El miembro está preocupado por la verificación]'
-                          : '[Member is worried about verification]'}
-                      </p>
-                      {scripts.step5Verify.worried.map((line, i) => (
-                        <p key={i} className={`text-[#F5FAF7] ${spokenSizeClass}`}>
-                          {t(line)}
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                    <StepFaqLinks
+                      items={STEP_FAQ_LINKS.address}
+                      lang={lang}
+                      prefs={prefs}
+                      callDirection="outbound"
+                      resetKey={`${callResetKey}-${step.number}`}
+                      onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                    />
 
-                  {verifyBranch === 'refused' && (
-                    <div className="space-y-3 rounded-2xl border border-rose-500/40 bg-[#1B1012] p-4 sm:p-6">
-                      <p className="text-xs font-semibold text-[#FCA5A5]">
-                        {lang === 'es'
-                          ? '[El miembro no verifica su identidad]'
-                          : '[Member will not verify]'}
+                    <div className="rounded-xl border border-[#212E29] bg-[#0E1412] px-4 py-3">
+                      <p className="mb-1.5 text-[11px] font-semibold text-[#7B9289]">
+                        En pantalla / Sistema (Athena & LHV)
                       </p>
-                      <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
-                        {t(scripts.step5Verify.willNotVerify)}
-                      </p>
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="text-xs font-semibold text-[#FCA5A5]">
-                          {t(scripts.step5Verify.willNotVerifyTip)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleResetAll}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-500/45 bg-[#2A161A] px-3.5 text-xs font-bold text-[#FECACA]"
-                        >
-                          <PhoneOff className="h-3.5 w-3.5" />
-                          <span>Nueva llamada</span>
-                        </button>
-                      </div>
+                      <ul className="space-y-1 text-xs text-[#C6D6CF]">
+                        <li>• Verificar 3 puntos (CPID, Address, Full Name, DOB, Phone)</li>
+                        <li>• Clic on Validate Address</li>
+                        <li>• Ir a LiveHealthy Visit APP (LHV APP)</li>
+                      </ul>
                     </div>
-                  )}
+                  </div>
                 </>
               )}
 
@@ -1030,6 +991,19 @@ export function OutboundStage({
                   <div className="rounded-xl border border-[#212E29] bg-[#0E1412] px-4 py-2.5 text-xs text-[#9EB2AA]">
                     {t(scripts.step6VisitType.rule)}
                   </div>
+
+                  <StepFaqLinks
+                    items={
+                      visitMode === 'inhome'
+                        ? STEP_FAQ_LINKS.visitInhome
+                        : STEP_FAQ_LINKS.visitVirtual
+                    }
+                    lang={lang}
+                    prefs={prefs}
+                    callDirection="outbound"
+                    resetKey={`${callResetKey}-${step.number}-${visitMode}`}
+                    onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                  />
                 </>
               )}
 
@@ -1284,6 +1258,15 @@ export function OutboundStage({
                       </div>
                     </div>
                   </div>
+
+                  <StepFaqLinks
+                    items={STEP_FAQ_LINKS.prepAndConsent}
+                    lang={lang}
+                    prefs={prefs}
+                    callDirection="outbound"
+                    resetKey={`${callResetKey}-${step.number}`}
+                    onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                  />
                 </>
               )}
 
@@ -1378,44 +1361,55 @@ export function OutboundStage({
 
               {/* ===================== STEP 9: CONFIRM VISIT ===================== */}
               {step.number === 9 && (
-                <div className="space-y-3.5 rounded-2xl border border-[#212E29] bg-[#111816] p-4 sm:p-6">
-                  <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
-                    {t(scripts.step9Confirm.header)}
-                  </p>
-                  <ul className="space-y-1.5 rounded-xl border border-[#212E29] bg-[#0E1412] p-3.5 text-xs text-[#D8E5DF]">
-                    {scripts.step9Confirm.recapBullets.map((b, i) => (
-                      <li key={i} className="leading-relaxed">
-                        • {t(b)}
-                      </li>
-                    ))}
-                    {(notes.address.trim() || notes.phone.trim()) && (
-                      <li className="border-t border-[#1C2824] pt-2 font-mono text-[11px] text-[#6EE7B7]">
-                        {notes.address.trim() && `Address: ${notes.address.trim()}`}
-                        {notes.address.trim() && notes.phone.trim() && ' · '}
-                        {notes.phone.trim() && `Phone: ${notes.phone.trim()}`}
-                      </li>
-                    )}
-                  </ul>
-                  <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
-                    {t(scripts.step9Confirm.prepLine)}
-                  </p>
-                  <div className="rounded-xl border border-[#10B981]/35 bg-[#0E1D17] p-3.5">
-                    <p className="mb-1 text-[11px] font-semibold text-[#34D399]">
-                      {visitMode === 'inhome'
-                        ? lang === 'es'
-                          ? 'Para visita domiciliaria (In-Home)'
-                          : 'For an in-home visit'
-                        : lang === 'es'
-                          ? 'Para visita por video (Virtual)'
-                          : 'For a video visit'}
+                <>
+                  <div className="space-y-3.5 rounded-2xl border border-[#212E29] bg-[#111816] p-4 sm:p-6">
+                    <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
+                      {t(scripts.step9Confirm.header)}
                     </p>
-                    <p className={`text-[#ECFDF5] ${spokenSizeClass}`}>
-                      {visitMode === 'inhome'
-                        ? t(scripts.step9Confirm.inhomeReminder)
-                        : t(scripts.step9Confirm.virtualReminder)}
+                    <ul className="space-y-1.5 rounded-xl border border-[#212E29] bg-[#0E1412] p-3.5 text-xs text-[#D8E5DF]">
+                      {scripts.step9Confirm.recapBullets.map((b, i) => (
+                        <li key={i} className="leading-relaxed">
+                          • {t(b)}
+                        </li>
+                      ))}
+                      {(notes.address.trim() || notes.phone.trim()) && (
+                        <li className="border-t border-[#1C2824] pt-2 font-mono text-[11px] text-[#6EE7B7]">
+                          {notes.address.trim() && `Address: ${notes.address.trim()}`}
+                          {notes.address.trim() && notes.phone.trim() && ' · '}
+                          {notes.phone.trim() && `Phone: ${notes.phone.trim()}`}
+                        </li>
+                      )}
+                    </ul>
+                    <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
+                      {t(scripts.step9Confirm.prepLine)}
                     </p>
+                    <div className="rounded-xl border border-[#10B981]/35 bg-[#0E1D17] p-3.5">
+                      <p className="mb-1 text-[11px] font-semibold text-[#34D399]">
+                        {visitMode === 'inhome'
+                          ? lang === 'es'
+                            ? 'Para visita domiciliaria (In-Home)'
+                            : 'For an in-home visit'
+                          : lang === 'es'
+                            ? 'Para visita por video (Virtual)'
+                            : 'For a video visit'}
+                      </p>
+                      <p className={`text-[#ECFDF5] ${spokenSizeClass}`}>
+                        {visitMode === 'inhome'
+                          ? t(scripts.step9Confirm.inhomeReminder)
+                          : t(scripts.step9Confirm.virtualReminder)}
+                      </p>
+                    </div>
                   </div>
-                </div>
+
+                  <StepFaqLinks
+                    items={STEP_FAQ_LINKS.confirmAndReminder}
+                    lang={lang}
+                    prefs={prefs}
+                    callDirection="outbound"
+                    resetKey={`${callResetKey}-${step.number}`}
+                    onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                  />
+                </>
               )}
 
               {/* ===================== STEPS 10, 11, 12: COMPACT SYSTEM ACTIONS ===================== */}
@@ -1473,29 +1467,40 @@ export function OutboundStage({
 
               {/* ===================== STEP 13: REMINDER & OFFICIAL CLOSE ===================== */}
               {step.number === 13 && (
-                <div className="space-y-3.5 rounded-2xl border border-[#212E29] bg-[#111816] p-4 sm:p-6">
-                  <p className="text-xs font-semibold text-[#34D399]">
-                    {lang === 'es' ? 'Cierre oficial Outbound' : 'Official Outbound Closing'}
-                  </p>
-                  <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
-                    {t(scripts.step13Close.reminderAndChange)}
-                  </p>
-                  <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
-                    {t(scripts.step13Close.teachBack)}
-                  </p>
-                  <p className="text-xs text-[#9EB2AA]">
-                    {t(scripts.step13Close.teachBackTip)}
-                  </p>
-                  <p className={`border-t border-[#1E2A25] pt-3 text-[#F5FAF7] ${spokenSizeClass}`}>
-                    {t(scripts.step13Close.warmThanks)}
-                  </p>
-                  <p className="text-xs text-[#9EB2AA]">
-                    {t(scripts.step13Close.transferTip)}
-                  </p>
-                  <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
-                    {t(scripts.step13Close.goodbye)}
-                  </p>
-                </div>
+                <>
+                  <div className="space-y-3.5 rounded-2xl border border-[#212E29] bg-[#111816] p-4 sm:p-6">
+                    <p className="text-xs font-semibold text-[#34D399]">
+                      {lang === 'es' ? 'Cierre oficial Outbound' : 'Official Outbound Closing'}
+                    </p>
+                    <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
+                      {t(scripts.step13Close.reminderAndChange)}
+                    </p>
+                    <p className={`text-[#F5FAF7] ${spokenSizeClass}`}>
+                      {t(scripts.step13Close.teachBack)}
+                    </p>
+                    <p className="text-xs text-[#9EB2AA]">
+                      {t(scripts.step13Close.teachBackTip)}
+                    </p>
+                    <p className={`border-t border-[#1E2A25] pt-3 text-[#F5FAF7] ${spokenSizeClass}`}>
+                      {t(scripts.step13Close.warmThanks)}
+                    </p>
+                    <p className="text-xs text-[#9EB2AA]">
+                      {t(scripts.step13Close.transferTip)}
+                    </p>
+                    <p className={`font-semibold text-[#ECFDF5] ${spokenSizeClass}`}>
+                      {t(scripts.step13Close.goodbye)}
+                    </p>
+                  </div>
+
+                  <StepFaqLinks
+                    items={STEP_FAQ_LINKS.confirmAndReminder}
+                    lang={lang}
+                    prefs={prefs}
+                    callDirection="outbound"
+                    resetKey={`${callResetKey}-${step.number}`}
+                    onOpenInFaqPanel={(faqId) => onOpenFaqs(faqId)}
+                  />
+                </>
               )}
             </>
           )}

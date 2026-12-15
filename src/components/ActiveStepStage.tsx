@@ -10,6 +10,9 @@ import {
   RotateCcw,
   Video,
 } from 'lucide-react';
+import { HipaaVerifyTiles } from './HipaaVerifyTiles';
+import { HipaaWorriedDrawer } from './HipaaWorriedDrawer';
+import { STEP_FAQ_LINKS, StepFaqLinks } from './StepFaqLinks';
 import { NP_QUESTIONS_CUE } from '../data/callGuide';
 import {
   CallGuideStep,
@@ -30,11 +33,13 @@ interface ActiveStepStageProps {
   prefs: GuidePrefs;
   visitMode: VisitMode;
   notes: NpNotesState;
+  callResetKey?: number;
   laptopMode?: boolean;
   effectiveTextScale: TextScale;
   onSelectStep: (stepNumber: number) => void;
   onChangeVisitMode: (mode: VisitMode) => void;
   onChangeNotes: (patch: Partial<NpNotesState>) => void;
+  onOpenFaq: (faqId?: string) => void;
   onResetCall: () => void;
 }
 
@@ -84,15 +89,22 @@ export function ActiveStepStage({
   prefs,
   visitMode,
   notes,
+  callResetKey = 0,
   laptopMode = false,
   effectiveTextScale,
   onSelectStep,
   onChangeVisitMode,
   onChangeNotes,
+  onOpenFaq,
   onResetCall,
 }: ActiveStepStageProps) {
   const [copiedId, setCopiedId] = useState(false);
   const [copiedNote, setCopiedNote] = useState(false);
+  const [showOptionalAddress, setShowOptionalAddress] = useState(false);
+
+  useEffect(() => {
+    setShowOptionalAddress(false);
+  }, [callResetKey]);
 
   const lang: Lang = prefs.lang;
   const step = steps.find((s) => s.number === currentStep) ?? steps[0];
@@ -296,6 +308,11 @@ export function ActiveStepStage({
             </div>
           )}
 
+          {/* Step 2 HIPAA: 5 Illustrated Optional Clickable Verification Options */}
+          {step.number === 2 && (
+            <HipaaVerifyTiles lang={lang} resetKey={callResetKey} />
+          )}
+
           {/* Step 2 Inline Phone Input synced straight to NP Notes */}
           {step.inlineField === 'phone' && (
             <div className="rounded-xl border border-[#212E29] bg-[#111816] p-3.5">
@@ -316,23 +333,49 @@ export function ActiveStepStage({
             </div>
           )}
 
-          {/* Step 3 Inline Address Input synced straight to NP Notes */}
+          {/* Step 2 HIPAA: Discreet collapsible objection ONLY if member is worried */}
+          {step.number === 2 && (
+            <HipaaWorriedDrawer
+              lang={lang}
+              effectiveTextScale={effectiveTextScale}
+              resetKey={callResetKey}
+              onResetCall={onResetCall}
+            />
+          )}
+
+          {/* Step 3 Address: Informative cue with optional expandable input */}
           {step.inlineField === 'address' && (
             <div className="rounded-xl border border-[#212E29] bg-[#111816] p-3.5">
-              <label
-                htmlFor="stage-confirm-address"
-                className="mb-1.5 block text-xs font-semibold text-[#D8E5DF]"
-              >
-                Address (se copia automático a NP Notes)
-              </label>
-              <input
-                id="stage-confirm-address"
-                type="text"
-                value={notes.address}
-                onChange={(e) => onChangeNotes({ address: e.target.value })}
-                placeholder="Pega o escribe la dirección confirmada..."
-                className="min-h-[44px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3.5 text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#D8E5DF]">
+                  {lang === 'es'
+                    ? 'Solo pide al miembro confirmar su dirección y haz clic en Validate Address.'
+                    : 'Simply ask the member to confirm their address and click Validate Address.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalAddress((v) => !v)}
+                  className="inline-flex min-h-[30px] shrink-0 items-center rounded-lg border border-[#24332D] bg-[#0B0F0E] px-2.5 text-[11px] font-semibold text-[#34D399] whitespace-nowrap transition-colors hover:border-[#10B981]/50"
+                >
+                  {showOptionalAddress || notes.address.trim()
+                    ? 'Ocultar campo'
+                    : '+ Anotar dirección (opcional)'}
+                </button>
+              </div>
+
+              {(showOptionalAddress || notes.address.trim().length > 0) && (
+                <div className="mt-2.5">
+                  <input
+                    id="stage-confirm-address"
+                    type="text"
+                    aria-label="Dirección opcional para NP Notes"
+                    value={notes.address}
+                    onChange={(e) => onChangeNotes({ address: e.target.value })}
+                    placeholder="Opcional: pega la dirección si quieres incluirla en NP Notes..."
+                    className="min-h-[42px] w-full rounded-xl border border-[#24332D] bg-[#0B0F0E] px-3.5 text-sm text-[#F3F7F5] placeholder:text-[#556B63] focus:border-[#10B981] focus:outline-none"
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -552,6 +595,67 @@ export function ActiveStepStage({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FBBF24]" />
               <span>{content.warningNote}</span>
             </div>
+          )}
+
+          {/* Contextual Related FAQ Mini-Links (Inline preview + deep link to FAQs panel) */}
+          {step.number === 3 && (
+            <StepFaqLinks
+              items={STEP_FAQ_LINKS.address}
+              lang={lang}
+              prefs={prefs}
+              callDirection="inbound"
+              resetKey={`${step.number}-${callResetKey}`}
+              onOpenInFaqPanel={onOpenFaq}
+            />
+          )}
+          {step.number === 5 && (
+            <StepFaqLinks
+              items={STEP_FAQ_LINKS.reward}
+              lang={lang}
+              prefs={prefs}
+              callDirection="inbound"
+              title={
+                lang === 'es'
+                  ? 'Preguntas frecuentes sobre los $150'
+                  : 'Related $150 Reward FAQs'
+              }
+              resetKey={`${step.number}-${callResetKey}`}
+              onOpenInFaqPanel={onOpenFaq}
+            />
+          )}
+          {step.number === 6 && (
+            <StepFaqLinks
+              items={
+                visitMode === 'inhome'
+                  ? STEP_FAQ_LINKS.visitInhome
+                  : STEP_FAQ_LINKS.visitVirtual
+              }
+              lang={lang}
+              prefs={prefs}
+              callDirection="inbound"
+              resetKey={`${step.number}-${visitMode}-${callResetKey}`}
+              onOpenInFaqPanel={onOpenFaq}
+            />
+          )}
+          {step.number === 7 && (
+            <StepFaqLinks
+              items={STEP_FAQ_LINKS.prepAndConsent}
+              lang={lang}
+              prefs={prefs}
+              callDirection="inbound"
+              resetKey={`${step.number}-${callResetKey}`}
+              onOpenInFaqPanel={onOpenFaq}
+            />
+          )}
+          {(step.number === 9 || step.number === 13) && (
+            <StepFaqLinks
+              items={STEP_FAQ_LINKS.confirmAndReminder}
+              lang={lang}
+              prefs={prefs}
+              callDirection="inbound"
+              resetKey={`${step.number}-${callResetKey}`}
+              onOpenInFaqPanel={onOpenFaq}
+            />
           )}
         </div>
       </div>

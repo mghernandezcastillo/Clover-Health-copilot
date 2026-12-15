@@ -70,6 +70,10 @@ export default function App() {
   );
   const [visitMode, setVisitMode] = useState<VisitMode>('inhome');
   const [notes, setNotes] = useState<NpNotesState>(() => createDefaultNpNotes());
+  const [callResetKey, setCallResetKey] = useState(0);
+  const [focusedFaq, setFocusedFaq] = useState<{ id: string; nonce: number } | null>(
+    null
+  );
   const [mobileTab, setMobileTab] = useState<MobileTab>('script');
   const [rightTab, setRightTab] = useState<RightTab>('nums');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -181,16 +185,23 @@ export default function App() {
     setMobileTab('script');
   }, []);
 
-  const handleOpenFaqsFromStage = useCallback(() => {
-    setRightTab('faqs');
-    setMobileTab('faqs');
-    if (laptopMode) {
-      setLaptopRightOpen(true);
-    }
-  }, [laptopMode]);
+  const handleOpenFaqsFromStage = useCallback(
+    (faqId?: string) => {
+      if (faqId) {
+        setFocusedFaq({ id: faqId, nonce: Date.now() });
+      }
+      setRightTab('faqs');
+      setMobileTab('faqs');
+      if (laptopMode) {
+        setLaptopRightOpen(true);
+      }
+    },
+    [laptopMode]
+  );
 
   const resetCall = useCallback(() => {
     setNotes(createDefaultNpNotes());
+    setCallResetKey((k) => k + 1);
     if (callDirection === 'outbound') {
       setOutboundStep(1);
       setOutboundVoicemail(false);
@@ -404,7 +415,7 @@ export default function App() {
             )}
           </div>
 
-          <PWAInstallHeaderButton pwa={pwa} lang={prefs.lang} />
+          <PWAInstallHeaderButton pwa={pwa} lang={prefs.lang} compact={laptopMode} />
 
           <button
             type="button"
@@ -413,7 +424,7 @@ export default function App() {
             className="hidden h-8 items-center gap-1.5 rounded-lg border border-[#24332D] bg-[#16201D] px-2.5 text-xs font-semibold text-[#E2ECE7] whitespace-nowrap transition-colors hover:border-[#364D45] hover:text-[#F3F7F5] lg:inline-flex"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-            <span>Nueva</span>
+            <span className={laptopMode ? 'hidden xl:inline' : ''}>Nueva</span>
           </button>
 
           <button
@@ -480,11 +491,13 @@ export default function App() {
               prefs={prefs}
               visitMode={visitMode}
               notes={notes}
+              callResetKey={callResetKey}
               laptopMode={laptopMode}
               effectiveTextScale={laptopMode ? laptopTextScale : prefs.textScale}
               onSelectStep={handleSelectStep}
               onChangeVisitMode={setVisitMode}
               onChangeNotes={updateNotes}
+              onOpenFaq={handleOpenFaqsFromStage}
               onResetCall={resetCall}
             />
           ) : (
@@ -495,6 +508,7 @@ export default function App() {
               visitMode={visitMode}
               notes={notes}
               callContext={outboundContext}
+              callResetKey={callResetKey}
               laptopMode={laptopMode}
               effectiveTextScale={laptopMode ? laptopTextScale : prefs.textScale}
               onSelectStep={handleSelectOutboundStep}
@@ -527,6 +541,7 @@ export default function App() {
           <RightDock
             activeTab={activeRightTabForRender}
             callDirection={callDirection}
+            focusedFaq={focusedFaq}
             prefs={prefs}
             visitMode={visitMode}
             notes={notes}
